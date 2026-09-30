@@ -2,13 +2,23 @@
 
 `dsh-plugin-zerone` 是 oh-my-zerone（OMZ）给 DeepSeek Harness 做的插件：装上去之后，你会多一个 **ZERONE 模式**，还带一整套 16 个技能。
 
+> **适用 DSH 0.2.0-rc.2 运行时线**（本包 `0.1.4+`）。DSH 会校验插件声明的 `@deepseek-ai/dsh*` peer 版本区间，0.1.x 上装不了，也不需要装 —— 那是另一套 preset 机制。
+
 ## 怎么装
 
-### 方式一：dsh-market 安装（最省事）
+### 方式一：让 DSH 自己装（最省事）
+
+把下面这句发给任意一个 DSH 会话：
+
+```text
+请你仔细阅读 https://github.com/yahoolcj/dsh-plugin-zerone/blob/main/install.md，并且安装这个插件。
+```
+
+### 方式二：Plugin Market 安装
 
 打开 DSH 的 **Plugin Market**，搜索 **yahoolcj/dsh-plugin-zerone**，点一键安装。
 
-### 方式二：手动命令
+### 方式三：手动命令
 
 也可以自己在终端跑：
 
@@ -16,20 +26,13 @@
 dsh plugin --profile web add @vigalai/dsh-plugin-zerone
 ```
 
-如果装完 ZERONE 模式没冒出来，去 profile 的 `cordis.patch.yml` 里给 `agent-presets` 配一下 preset 根目录：
+### 不需要额外配置
 
-```yaml
-- id: agent-presets
-  config:
-    default: standard
-    roots:
-      - path: <绝对路径>/node_modules/@vigalai/dsh-plugin-zerone/config/agent-presets
-        trust: system
-```
+ZERONE 模式由插件包自带的 bundle patch 声明（`presets/zerone.patch.yml` 里的 `@deepseek-ai/dsh-agent-preset` 行），技能由 host 插件行全局注册 —— 装完即生效，**不用改 profile 的 `cordis.patch.yml`，也不用注册任何 preset 根目录**。
 
-### dsh-desktop 捆绑
+### dsh-desktop
 
-dsh-desktop 已预置插件与配置，安装桌面应用后开箱即用。
+0.2.0 起桌面端不再内置第三方插件，请在桌面端的**插件 / Plugin Market** 里安装本插件，效果与 `dsh plugin add` 一致。
 
 ## 装完做什么
 

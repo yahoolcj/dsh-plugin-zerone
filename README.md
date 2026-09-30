@@ -5,7 +5,7 @@
   <a href="https://www.npmjs.com/package/@vigalai/dsh-plugin-zerone"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@vigalai/dsh-plugin-zerone" /></a>
   <a href="https://github.com/yahoolcj/dsh-plugin-zerone/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yahoolcj/dsh-plugin-zerone" /></a>
   <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img alt="DSH" src="https://img.shields.io/badge/DSH-0.1.0--rc.8%2B-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.0--rc.2-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-plugin"><img alt="topic dsh-plugin" src="https://img.shields.io/badge/topic-dsh--plugin-4d6bfe" /></a><br /><br />
   <img alt="自主进化" src="https://img.shields.io/badge/-自主进化-4d6bfe" />
   <img alt="SDD 工作流" src="https://img.shields.io/badge/-SDD_工作流-4d6bfe" />
@@ -39,7 +39,7 @@
 
 `@vigalai/dsh-plugin-zerone` 把 `oh-my-zerone` 装进 DeepSeek Harness：它交付 **ZERONE 模式**（agent preset，标准模式完整副本 + OMZ 人格）与 **16 个内嵌技能**（15 个 SDD 工作流技能 + `omz-governance` 机制技能）。
 
-技能经 `ctx.skills.register()` 全局注册（运行时 rank 250），模型与用户命令双入口；技能资源内嵌于插件包，**不向用户系统写入任何技能文件**。
+技能经 `ctx.skills.register()` 全局注册（运行时 rank 250），模型与用户命令双入口；技能资源内嵌于插件包，**不向用户系统写入任何技能文件**。ZERONE 模式随包的 bundle patch 声明（`presets/zerone.patch.yml` 里的 `@deepseek-ai/dsh-agent-preset` 行），装包即出现，**无需改 profile 配置**。
 
 ## ✨ 功能一览
 
@@ -69,30 +69,29 @@
 dsh plugin --profile web add @vigalai/dsh-plugin-zerone
 ```
 
-重启 DSH，新建会话切到 **ZERONE** 模式即可。若 ZERONE 未出现，见下方折叠说明。
+重启 DSH，新建会话切到 **ZERONE** 模式即可。模式由安装包内的 bundle patch 声明，无需任何 profile 配置。
 
 <details>
-<summary><b>ZERONE 模式没出现？注册 preset 根目录</b></summary>
+<summary><b>版本兼容：本包只支持 DSH 0.2.0-rc.2 这条运行时线</b></summary>
 
-在 profile 的 `cordis.patch.yml` 里覆盖 `agent-presets` 行的 `config`，补上包内 preset 根（`<profilePkgPath>` 换成绝对路径）：
+DSH 在导入插件前，会把插件 `peerDependencies` 里所有 `@deepseek-ai/dsh*` 的版本区间与当前运行时版本逐条比对，任一不匹配就拒绝安装（提示“与 DSH 不兼容”）。本包因此声明：
 
-```yaml
-- id: agent-presets
-  config:
-    default: standard
-    roots:
-      - path: <profilePkgPath>/node_modules/@vigalai/dsh-plugin-zerone/config/agent-presets
-        trust: system
+```json
+"peerDependencies": {
+  "@deepseek-ai/dsh-agent-preset": "0.2.0-rc.2",
+  "@deepseek-ai/dsh-skill": "0.2.0-rc.2"
+}
 ```
 
-> 注意：`agent-presets` 的配置是**整行替换**，务必保留 `default`，否则会丢掉 DSH 自带的内置模式根。
+- **0.2.x**：可直接安装（本包 `0.1.4+`）。
+- **0.1.x**：装不上是预期行为 —— 0.1.x 的 preset 还是“目录 + `agent-presets.roots`”形态，本包已迁移到 0.2.x 的声明式 preset，运行时会话拿不到模式。请在 0.1.x 上继续使用 `0.1.3`，或升级 DSH。
 
 </details>
 
 <details>
 <summary><b>dsh-desktop 捆绑</b></summary>
 
-dsh-desktop 发行版已预置本插件与 preset 配置，安装桌面应用后开箱即用，无需上述配置。
+0.2.0 起桌面端不再内置第三方插件，请在桌面端的 **插件 / Plugin Market** 里安装本插件，效果与 `dsh plugin add` 一致。
 
 </details>
 
@@ -144,14 +143,14 @@ packages/dsh-plugin-zerone/
 ├── lib/index.js                    # cordis 插件入口：全局注册技能
 ├── lib/frontmatter.js              # SKILL.md frontmatter 解析
 ├── skills/<name>/SKILL.md          # 16 个技能资源（内嵌，不落盘用户系统）
-├── config/agent-presets/zerone/    # ZERONE 模式（preset.yml + agent.cordis.yml）
-├── cordis.patch.yml                # dsh.bundle 挂载点
+├── presets/zerone.patch.yml        # ZERONE 模式声明（@deepseek-ai/dsh-agent-preset 行）
+├── cordis.patch.yml                # host 插件行（技能全局注册）
 └── scripts/                        # 冒烟测试 + 验收测试
 ```
 
 ```sh
 node scripts/smoke-test.mjs        # 16 个技能解析冒烟测试
-node scripts/acceptance-test.mjs   # 21 项结构验收（preset / 组合 / patch / 注册输入）
+node scripts/acceptance-test.mjs   # 41 项结构验收（preset 声明 / 组合 / patch / 注册输入）
 ```
 
 - 技能内容以 `packages/omz/skills/` 为源，修改后同步到 `skills/` 副本
