@@ -16,6 +16,9 @@
                   "cordis.patch.yml"
               ],
     "license":  "MIT",
+    "publishConfig":  {
+                          "access":  "public"
+                      },
     "repository":  {
                        "type":  "git",
                        "url":  "git+https://github.com/yahoolcj/dsh-plugin-zerone.git"
