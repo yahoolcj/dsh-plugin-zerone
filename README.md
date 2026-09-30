@@ -145,13 +145,25 @@ packages/dsh-plugin-zerone/
 ├── skills/<name>/SKILL.md          # 16 个技能资源（内嵌，不落盘用户系统）
 ├── presets/zerone.patch.yml        # ZERONE 模式声明（@deepseek-ai/dsh-agent-preset 行）
 ├── cordis.patch.yml                # host 插件行（技能全局注册）
-└── scripts/                        # 冒烟测试 + 验收测试
+└── scripts/                        # 冒烟测试 + 验收测试 + 运行时契约校验
 ```
 
 ```sh
 node scripts/smoke-test.mjs        # 16 个技能解析冒烟测试
 node scripts/acceptance-test.mjs   # 41 项结构验收（preset 声明 / 组合 / patch / 注册输入）
 ```
+
+### 运行时契约校验（DSH 升线必跑）
+
+```sh
+# 离线：对照官方包清单校验包名与 peer 精确版本
+node scripts/verify-dsh-contract.mjs --catalog <DSH 包内 packages.md>
+
+# 有运行时树再加两档：包是否真的装上、preset 的 config 键是否被目标包声明
+node scripts/verify-dsh-contract.mjs --catalog <packages.md> --runtime <已装 profile 目录>
+```
+
+它会拦住「peer 写成区间 → 安装期被 DSH 拒绝」「引用了已退役包名」「config 字段被上游改名」三类回归；`packages.md` 取自 `@deepseek-ai/dsh-agent-preset` 包内 `skills/cordis-composition-reference/references/packages.md`。
 
 - 技能内容以 `packages/omz/skills/` 为源，修改后同步到 `skills/` 副本
 - 架构决策见 `docs/adr/0001-omz以插件加preset接入dsh.md`，DSH 平台机制事实见 `docs/knowledge/dsh-platform.md`
