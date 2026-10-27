@@ -3,7 +3,7 @@
  * @date 2026-07-18
  *
  * Local acceptance test (workspace-only; does not touch the running DSH).
- * Verifies this bundle against the DSH 0.2.0-rc.2 contract observed in the
+ * Verifies this bundle against the DSH 0.2.1-rc.2 contract observed in the
  * published `@deepseek-ai/*` packages:
  *   A. presets/zerone.patch.yml — declares the ZERONE agent preset through one
  *      `@deepseek-ai/dsh-agent-preset` insert row (`id`/`name`/`description`/
@@ -38,7 +38,7 @@ const schema = yaml.JSON_SCHEMA.extend([jsType]);
 const loadYaml = (text) => yaml.load(text, { schema });
 
 /** DSH runtime line this bundle is built against. */
-const DSH_RUNTIME = '0.2.0-rc.2';
+const DSH_RUNTIME = '0.2.1-rc.2';
 
 const pkg = dirname(dirname(fileURLToPath(import.meta.url)));
 let ok = 0;
