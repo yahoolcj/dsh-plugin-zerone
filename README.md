@@ -72,22 +72,22 @@ dsh plugin --profile web add @vigalai/dsh-plugin-zerone
 重启 DSH，新建会话切到 **ZERONE** 模式即可。模式由安装包内的 bundle patch 声明，无需任何 profile 配置。
 
 <details>
-<summary><b>版本兼容：本包只支持 DSH 0.2.1-rc.2 这条运行时线</b></summary>
+<summary><b>版本兼容：支持整个 DSH 0.2.x 运行时线（不锁死单版本）</b></summary>
 
-DSH 在导入插件前，会把插件 `peerDependencies` 里所有 `@deepseek-ai/dsh*` 的版本区间与当前运行时版本逐条比对，任一不匹配就拒绝安装（提示“与 DSH 不兼容”）。本包因此声明：
+DSH 在导入插件前会做一次版本门禁，规则是：**声明了 `engines.dsh` 时，该区间单独决定，`peerDependencies` 被忽略**。只有 `peerDependencies` 才会被逐条**字面**比对（所以那里写区间会被拒）。
+
+本包因此用 `engines.dsh` 声明一个**区间窗口**，同一条 0.2.x 线内的 DSH 升级都不需要重发插件：
 
 ```json
-"peerDependencies": {
-  "@deepseek-ai/dsh-agent-preset": "0.2.1-rc.2",
-  "@deepseek-ai/dsh-skill": "0.2.1-rc.2"
-}
+"engines": { "dsh": ">=0.2.1-rc.2 <0.3.0" }
 ```
 
-- **0.2.1-rc.2**：可直接安装（本包 `0.1.5+`）。
-- **0.2.0-rc.2**：请用 `0.1.4`。
+- **DSH 0.2.1-rc.2 → 0.2.x 后续版本**：`0.1.6+` 可直接安装，无需换插件版本。
+- **DSH 0.2.0-rc.2**：请用 `0.1.4`（0.2.1 移除了 `tool-subagent.backgroundMode`，preset 不通用）。
 - **0.1.x**：装不上是预期行为 —— 0.1.x 的 preset 还是“目录 + `agent-presets.roots`”形态，本包已迁移到声明式 preset，运行时会话拿不到模式。请在 0.1.x 上继续使用 `0.1.3`，或升级 DSH。
+- **升到 0.3.x 或门禁报「不兼容」**：说明运行时出了区间窗口，需要发一个新插件版本并同步 `engines.dsh` 下界。
 
-> 升级 DSH 后插件报「不兼容」是**版本门禁在起作用**，需要装一个声明了对应运行时版本的插件版本。安装时建议**显式指定版本**（`… add @vigalai/dsh-plugin-zerone@0.1.5`），避免包管理器把刚发布的版本降级解析到旧版。
+> 区间只解决「装不装得上」，不解决「运行时 API 是否变」。上游改字段（如 0.2.1 移除 `backgroundMode`）仍会让 preset 组合失败 —— 这就是 `scripts/verify-dsh-contract.mjs` 存在的原因：DSH 升线后先跑它，再发版。安装时也建议显式指定版本（`… add @vigalai/dsh-plugin-zerone@0.1.6`），避免包管理器把刚发布的版本降级解析到旧版。
 
 </details>
 

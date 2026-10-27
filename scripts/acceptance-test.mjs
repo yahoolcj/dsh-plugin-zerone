@@ -51,6 +51,47 @@ const check = (label, cond) => {
 /** Flatten a Cordis entry list, including nested group `config` lists. */
 const flattenRows = (list) => (list || []).flatMap((row) => [row, ...(Array.isArray(row?.config) ? flattenRows(row.config) : [])]);
 
+/** Parse `x.y.z[-pre]` into comparable parts (prerelease-aware). */
+const parseVer = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(v ?? ''));
+  return m ? { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split('.') : [] } : null;
+};
+const cmpVer = (a, b) => {
+  for (let i = 0; i < 3; i += 1) if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
+  if (a.pre.length === 0 || b.pre.length === 0) return a.pre.length === b.pre.length ? 0 : (a.pre.length === 0 ? 1 : -1);
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i += 1) {
+    const x = a.pre[i], y = b.pre[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    if (nx && ny) { if (Number(x) !== Number(y)) return Number(x) < Number(y) ? -1 : 1; continue; }
+    if (nx !== ny) return nx ? -1 : 1;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+};
+/** Evaluate a simple `a b` conjunction of comparators (>=, >, <=, <, =). */
+const satisfiesRange = (range, version) => {
+  const v = parseVer(version);
+  if (!v) return false;
+  const parts = String(range).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    const m = /^(>=|<=|>|<|=)?(.+)$/.exec(part);
+    if (!m) return false;
+    const bound = parseVer(m[2]);
+    if (!bound) return false;
+    const c = cmpVer(v, bound);
+    switch (m[1] ?? '=') {
+      case '>=': return c >= 0;
+      case '>': return c > 0;
+      case '<=': return c <= 0;
+      case '<': return c < 0;
+      default: return c === 0;
+    }
+  });
+};
+
 console.log('== A. presets/zerone.patch.yml ==');
 const patch = loadYaml(readFileSync(join(pkg, 'presets/zerone.patch.yml'), 'utf8'));
 check('patch is an array of loader entries', Array.isArray(patch) && patch.length > 0);
@@ -102,8 +143,18 @@ check('dsh.bundle.patch lists cordis.patch.yml', patches.includes('./cordis.patc
 check('dsh.bundle.patch lists presets/zerone.patch.yml', patches.includes('./presets/zerone.patch.yml'));
 check('every declared patch file exists', patches.every((p) => existsSync(join(pkg, p))));
 const dshPeers = Object.entries(pj.peerDependencies ?? {}).filter(([n]) => n === '@deepseek-ai/dsh' || n.startsWith('@deepseek-ai/dsh-'));
-check('declares at least one @deepseek-ai/dsh-* peer (compatibility gate)', dshPeers.length > 0);
-check(`every dsh peer matches the ${DSH_RUNTIME} runtime`, dshPeers.every(([, range]) => range === DSH_RUNTIME));
+const enginesDsh = typeof pj.engines?.dsh === 'string' ? pj.engines.dsh : undefined;
+// DSH gate semantics: `engines.dsh` alone decides (real semver range) and peer
+// ranges are ignored; without it every `@deepseek-ai/dsh*` peer must match the
+// runtime version literally.
+if (enginesDsh !== undefined) {
+  check('declares engines.dsh (range-matched by the gate)', enginesDsh.trim().length > 0);
+  check(`engines.dsh includes the ${DSH_RUNTIME} runtime`, satisfiesRange(enginesDsh, DSH_RUNTIME), `"${enginesDsh}"`);
+  check('engines.dsh is not a workspace: placeholder', !/^\s*workspace:/.test(enginesDsh));
+} else {
+  check('declares at least one @deepseek-ai/dsh-* peer (compatibility gate)', dshPeers.length > 0);
+  check(`every dsh peer matches the ${DSH_RUNTIME} runtime`, dshPeers.every(([, range]) => range === DSH_RUNTIME));
+}
 check('files includes presets', (pj.files || []).includes('presets'));
 check('files includes cordis.patch.yml', (pj.files || []).includes('cordis.patch.yml'));
 check('files no longer ships config/', !(pj.files || []).includes('config'));

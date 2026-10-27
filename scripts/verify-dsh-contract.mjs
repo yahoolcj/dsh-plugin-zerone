@@ -107,12 +107,63 @@ if (runtimeArg) {
 }
 if (catalogPath) console.log(`== catalog: ${catalogPath}`);
 
-console.log('== 1. peer declarations pass the DSH compatibility gate ==');
-check('declares at least one @deepseek-ai/dsh-* peer', dshPeers.length > 0);
-check('every DSH peer declares the same version', new Set(dshPeers.map(([, r]) => r)).size <= 1);
-for (const [name, range] of dshPeers) {
-  check(`${name} is pinned to an exact version`, !/[~^*x]|\s-\s|\|\|/.test(range), `range "${range}" is ranged; DSH matches ranges literally`);
-  check(`${name} pins ${expected}`, range === expected, `declared "${range}"`);
+console.log('== 1. declarations pass the DSH compatibility gate ==');
+// DSH gate semantics: when `engines.dsh` is declared, that range alone decides and
+// peerDependencies are ignored; otherwise every `@deepseek-ai/dsh*` peer range must
+// match the single runtime version. `engines.dsh` accepts real semver ranges, while
+// peer ranges are compared literally — so a peer must be pinned to the exact runtime.
+const enginesDsh = typeof pkgJson.engines?.dsh === 'string' ? pkgJson.engines.dsh : undefined;
+const parseVer = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(v ?? ''));
+  return m ? { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split('.') : [] } : null;
+};
+const cmpVer = (a, b) => {
+  for (let i = 0; i < 3; i += 1) if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
+  if (a.pre.length === 0 || b.pre.length === 0) return a.pre.length === b.pre.length ? 0 : (a.pre.length === 0 ? 1 : -1);
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i += 1) {
+    const x = a.pre[i], y = b.pre[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    if (nx && ny) { if (Number(x) !== Number(y)) return Number(x) < Number(y) ? -1 : 1; continue; }
+    if (nx !== ny) return nx ? -1 : 1;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+};
+/** Evaluate a simple `a b` conjunction of comparators (>=, >, <=, <, =) against a version. */
+const satisfiesRange = (range, version) => {
+  const v = parseVer(version);
+  if (!v) return false;
+  const parts = String(range).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    const m = /^(>=|<=|>|<|=)?(.+)$/.exec(part);
+    if (!m) return false;
+    const bound = parseVer(m[2]);
+    if (!bound) return false;
+    const c = cmpVer(v, bound);
+    switch (m[1] ?? '=') {
+      case '>=': return c >= 0;
+      case '>': return c > 0;
+      case '<=': return c <= 0;
+      case '<': return c < 0;
+      default: return c === 0;
+    }
+  });
+};
+
+if (enginesDsh !== undefined) {
+  check('engines.dsh is a recognized range', !/^\s*workspace:/.test(enginesDsh) && enginesDsh.trim().length > 0, `"${enginesDsh}"`);
+  check(`engines.dsh range accepts ${expected}`, satisfiesRange(enginesDsh, expected), `"${enginesDsh}" does not include ${expected}`);
+  check('peerDependencies do not need to be exact (engines.dsh decides)', true);
+} else {
+  check('declares at least one @deepseek-ai/dsh-* peer', dshPeers.length > 0);
+  check('every DSH peer declares the same version', new Set(dshPeers.map(([, r]) => r)).size <= 1);
+  for (const [name, range] of dshPeers) {
+    check(`${name} is pinned to an exact version`, !/[~^*x]|\s-\s|\|\|/.test(range), `range "${range}" is ranged; the gate compares peer ranges literally`);
+    check(`${name} pins ${expected}`, range === expected, `declared "${range}"`);
+  }
 }
 
 console.log('== 2. every referenced package exists on this runtime line ==');
