@@ -18,8 +18,8 @@ ZERONE 模式的完整流程细节。红线与角色常驻 persona，本技能�
 1. **step1 [询问]** — 通过细节询问直到需求对齐；禁止直接改动代码；技能 `/grill-with-docs`；用户确认：是
 2. **step2 [需求整理]** — 将讨论结果整理为 `.PRD/<version>.md` PRD（SemVer 升位）；禁止直接改代码；技能 `/to-prd`；用户确认：是
 3. **step3 [切片]** — 将 PRD 垂直切片为 issue 并创建 `.ISSUE/<version>-N-slug.md`；禁止直接改代码；技能 `/to-issues`；用户确认：是
-4. **step4 [开发]** — 按 PRD TODOQ 逐项编码，遵循编码规则；禁止用 npm 脚本尝试验证；技能 `/to-coding`；用户确认：自动
-5. **step5 [测试]** — issue 与 PRD TODO 测试回收；未验收通过的 issue 禁止打勾；技能 `/to-test`
+4. **step4 [TDD 开发]** — 逐 issue：先 `/to-test red` 生成红绿灯清单与红证据 → `/to-coding` 实现 → `/to-test green` 判定；技能 `/to-coding`；用户确认：自动
+5. **step5 [验收收口]** — 跨 issue 主干流程在端到端验收 issue 跑绿；全绿自动勾选 issue 验收标准与 PRD TODOQ，黄/红不勾；技能 `/to-test`；用户确认：否（绿灯自动验收，黄灯需人工确认后才可转绿）
 6. **step6 [审查]** — 全面审查并反馈，遵循 review 规范；技能 `/to-review`
 7. **step7 [提交代码]** — 基于本次改动生成 commit 信息并提交，提交后引导/询问是否提交 PR；技能 `/to-commit`
 

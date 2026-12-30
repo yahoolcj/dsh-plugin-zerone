@@ -5,7 +5,7 @@
   <a href="https://www.npmjs.com/package/@vigalai/dsh-plugin-zerone"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@vigalai/dsh-plugin-zerone" /></a>
   <a href="https://github.com/yahoolcj/dsh-plugin-zerone/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yahoolcj/dsh-plugin-zerone" /></a>
   <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.0--rc.2-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.1--rc.2-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-plugin"><img alt="topic dsh-plugin" src="https://img.shields.io/badge/topic-dsh--plugin-4d6bfe" /></a><br /><br />
   <img alt="自主进化" src="https://img.shields.io/badge/-自主进化-4d6bfe" />
   <img alt="SDD 工作流" src="https://img.shields.io/badge/-SDD_工作流-4d6bfe" />
@@ -72,22 +72,22 @@ dsh plugin --profile web add @vigalai/dsh-plugin-zerone
 重启 DSH，新建会话切到 **ZERONE** 模式即可。模式由安装包内的 bundle patch 声明，无需任何 profile 配置。
 
 <details>
-<summary><b>版本兼容：支持整个 DSH 0.2.x 运行时线（不锁死单版本）</b></summary>
+<summary><b>版本兼容：支持 DSH 0.3.0-rc.4 → 0.3.x 运行时线（不锁死单版本）</b></summary>
 
 DSH 在导入插件前会做一次版本门禁，规则是：**声明了 `engines.dsh` 时，该区间单独决定，`peerDependencies` 被忽略**。只有 `peerDependencies` 才会被逐条**字面**比对（所以那里写区间会被拒）。
 
-本包因此用 `engines.dsh` 声明一个**区间窗口**，同一条 0.2.x 线内的 DSH 升级都不需要重发插件：
+本包因此用 `engines.dsh` 声明一个**区间窗口**，同一条 0.3.x 线内的 DSH 升级都不需要重发插件：
 
 ```json
-"engines": { "dsh": ">=0.2.1-rc.2 <0.3.0" }
+"engines": { "dsh": "^0.3.0-rc.4" }
 ```
 
-- **DSH 0.2.1-rc.2 → 0.2.x 后续版本**：`0.1.6+` 可直接安装，无需换插件版本。
-- **DSH 0.2.0-rc.2**：请用 `0.1.4`（0.2.1 移除了 `tool-subagent.backgroundMode`，preset 不通用）。
-- **0.1.x**：装不上是预期行为 —— 0.1.x 的 preset 还是“目录 + `agent-presets.roots`”形态，本包已迁移到声明式 preset，运行时会话拿不到模式。请在 0.1.x 上继续使用 `0.1.3`，或升级 DSH。
-- **升到 0.3.x 或门禁报「不兼容」**：说明运行时出了区间窗口，需要发一个新插件版本并同步 `engines.dsh` 下界。
+- **DSH 0.3.0-rc.4 → 0.3.x 后续版本**：`0.1.7` 可直接安装。preset 组合已按 0.3.0-rc.4 的内置 `standard` preset 重建（新增 time-context / tool-schedule / command-goal / tool-cordis / present / tool-document / tool-plugin-manager 等行，更新 subagent 配置与 skill-filesystem 的 bundled skill 目录）。
+- **DSH 0.2.x**：请使用 `0.1.6`。`0.1.7` 起只支持 0.3.x —— 0.3.0 的 preset 行名与子代理配置和 0.2.x 不通用。
+- **DSH 0.1.x**：装不上是预期行为 —— 0.1.x 的 preset 还是“目录 + `agent-presets.roots`”形态，本包已迁移到声明式 preset，运行时会话拿不到模式。请在 0.1.x 上继续使用 `0.1.3`，或升级 DSH。
+- **升到 0.4.x 或门禁报「不兼容」**：说明运行时出了区间窗口，需要发一个新插件版本并同步 `engines.dsh` 下界。
 
-> 区间只解决「装不装得上」，不解决「运行时 API 是否变」。上游改字段（如 0.2.1 移除 `backgroundMode`）仍会让 preset 组合失败 —— 这就是 `scripts/verify-dsh-contract.mjs` 存在的原因：DSH 升线后先跑它，再发版。安装时也建议显式指定版本（`… add @vigalai/dsh-plugin-zerone@0.1.6`），避免包管理器把刚发布的版本降级解析到旧版。
+> 区间只解决「装不装得上」，不解决「运行时 API 是否变」。上游改字段（如 0.2.1 移除 `backgroundMode`、0.2.1-rc.1 移除 `cwd` 提示词变量、0.3.0 重排 standard preset 行）仍会让 preset 组合或每轮 prompt 汇编失败 —— 这就是 `scripts/verify-dsh-contract.mjs` 与 `scripts/acceptance-test.mjs` 存在的原因：DSH 升线后先跑它们，再发版。安装时也建议显式指定版本（`… add @vigalai/dsh-plugin-zerone@0.1.7`），避免包管理器把刚发布的版本降级解析到旧版。
 
 </details>
 
@@ -114,7 +114,7 @@ DSH 在导入插件前会做一次版本门禁，规则是：**声明了 `engine
 | `grill-with-docs` / `grill-me` / `grill-from-draft` / `grill-me-ui` | 需求与方案澄清 |
 | `to-plan` / `to-prd` / `to-issues` | 计划、PRD 沉淀与 issue 切片 |
 | `to-coding` / `to-locate` / `to-explain` | 编码开发、问题定位、代码解释 |
-| `to-test` / `to-quality-review` / `to-review` | 测试回收、质量质检、审查 |
+| `to-test` / `to-quality-review` / `to-review` | 红绿灯验收（red / green）、质量质检、审查 |
 | `to-commit` | commit / PR 收尾 |
 | `setup-omz` | 生成 / 补全 `docs/agent/introduction.md` |
 | `omz-governance` | 机制细节（工作流步骤表 / review 模板 / 进化申请格式 / 编码规则） |

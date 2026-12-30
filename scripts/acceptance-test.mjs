@@ -3,12 +3,13 @@
  * @date 2026-07-18
  *
  * Local acceptance test (workspace-only; does not touch the running DSH).
- * Verifies this bundle against the DSH 0.2.1-rc.2 contract observed in the
+ * Verifies this bundle against the DSH 0.3.0-rc.4 contract observed in the
  * published `@deepseek-ai/*` packages:
  *   A. presets/zerone.patch.yml — declares the ZERONE agent preset through one
  *      `@deepseek-ai/dsh-agent-preset` insert row (`id`/`name`/`description`/
  *      `order`/`plugins`), with the standard capability rows, the OMZ persona in
- *      a supported `dsh-persona` field, and every service row inside an
+ *      a supported `dsh-persona` field whose template only references prompt
+ *      variables the runtime registers, and every service row inside an
  *      `isolate` realm group.
  *   B. cordis.patch.yml — inserts the host plugin row (global skill registry).
  *   C. package.json — dsh.bundle.patch lists both patches, DSH peers target the
@@ -38,7 +39,17 @@ const schema = yaml.JSON_SCHEMA.extend([jsType]);
 const loadYaml = (text) => yaml.load(text, { schema });
 
 /** DSH runtime line this bundle is built against. */
-const DSH_RUNTIME = '0.2.1-rc.2';
+const DSH_RUNTIME = '0.3.0-rc.4';
+/**
+ * Prompt variables the target runtime registers. `dsh-system-prompt` throws on a
+ * `{{name}}` it does not know (which fails the whole prompt assembly, so every
+ * turn errors), and `dsh-persona` offers no opt-out: the persona template may
+ * only reference this set. DSH 0.3.0-rc.4: `dsh-agent-loop` still registers
+ * `provider` and `model`; the working directory arrives through the required
+ * `working-directory:current` runtime context instead. Re-check this set
+ * whenever DSH_RUNTIME moves.
+ */
+const PROMPT_VARIABLES = new Set(['provider', 'model']);
 
 const pkg = dirname(dirname(fileURLToPath(import.meta.url)));
 let ok = 0;
@@ -74,8 +85,18 @@ const cmpVer = (a, b) => {
 const satisfiesRange = (range, version) => {
   const v = parseVer(version);
   if (!v) return false;
-  const parts = String(range).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return false;
+  const rawParts = String(range).trim().split(/\s+/).filter(Boolean);
+  if (rawParts.length === 0) return false;
+  const parts = rawParts.flatMap((part) => {
+    const tilde = /^([\^~])(.+)$/.exec(part);
+    if (!tilde) return [part];
+    const b = parseVer(tilde[2]);
+    if (!b) return [part];
+    const upper = tilde[1] === '^'
+      ? (b.core[0] > 0 ? `${b.core[0] + 1}.0.0` : `${b.core[0]}.${b.core[1] + 1}.0`)
+      : `${b.core[0]}.${b.core[1]}.${b.core[2] + 1}`;
+    return [`>=${tilde[2]}`, `<${upper}`];
+  });
   return parts.every((part) => {
     const m = /^(>=|<=|>|<|=)?(.+)$/.exec(part);
     if (!m) return false;
@@ -105,17 +126,36 @@ check('config.description present', typeof preset.description === 'string' && pr
 check('config.order = 5', preset.order === 5);
 check('config.plugins is a non-empty list', Array.isArray(preset.plugins) && preset.plugins.length > 0);
 
-const idRequired = ['persona', 'agent-instructions', 'tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'skill-filesystem', 'tool-skill', 'tool-goal', 'planning', 'compaction', 'delegation', 'tool-ask-user', 'tool-todo', 'tool-web'];
+const idRequired = ['persona', 'agent-instructions', 'time-context', 'tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-schedule', 'skill-filesystem', 'tool-skill', 'command-goal', 'tool-goal', 'planning', 'compaction', 'delegation', 'tool-ask-user', 'tool-todo', 'tool-web', 'tool-cordis', 'present', 'tool-document', 'tool-plugin-manager', 'tool-plugin-market'];
 const topIds = (preset.plugins || []).map((r) => r.id);
 const missingTop = idRequired.filter((r) => !topIds.includes(r));
 check('has all standard capability rows', missingTop.length === 0);
+
+// DSH 0.3.0-rc.4 standard-composition drift checks.
+const rowsForDrift = flattenRows(preset.plugins);
+check('tool-schedule row present', rowsForDrift.some((r) => r.id === 'tool-schedule' && r.name === '@deepseek-ai/dsh-tool-schedule'));
+check('tool-document row present (office renamed)', rowsForDrift.some((r) => r.id === 'tool-document' && r.name === '@deepseek-ai/dsh-tool-document'));
+check('tool-plugin-manager row present', rowsForDrift.some((r) => r.id === 'tool-plugin-manager' && r.name === '@deepseek-ai/dsh-plugin-manager/tools'));
+const controlRow = rowsForDrift.find((r) => r.id === 'tool-subagent-control');
+check('tool-subagent-control disables interrupt (0.3.0 default)', controlRow?.config?.interrupt === false);
+const subagentRow = rowsForDrift.find((r) => r.id === 'tool-subagent');
+check('tool-subagent uses modelSelection/modelDiscovery', subagentRow?.config?.modelSelection === true && subagentRow?.config?.modelDiscovery === true && subagentRow?.config?.modelSelectionSettings === undefined);
+check('retired tool-subagent-control/list-agents row removed', !rowsForDrift.some((r) => r.name === '@deepseek-ai/dsh-tool-subagent-control/list-agents'));
+check('optional tool-ralph row not shipped in preset', !rowsForDrift.some((r) => r.id === 'tool-ralph'));
+check('skill-filesystem carries bundled preset skills dir', Array.isArray(rowsForDrift.find((r) => r.id === 'skill-filesystem')?.config?.customSkillDirs));
+check('tool-web keeps fetch capability (standard parity)', rowsForDrift.find((r) => r.id === 'tool-web')?.config?.fetch === true);
 
 const rows = flattenRows(preset.plugins);
 const persona = rows.find((r) => r.id === 'persona');
 check('persona row uses dsh-persona', persona?.name === '@deepseek-ai/dsh-persona');
 check('persona.config.prefix is non-empty (OMZ persona)', typeof persona?.config?.prefix === 'string' && persona.config.prefix.length > 200);
 check('persona.config has no retired `text` field', persona?.config?.text === undefined);
-check('persona.config.suffix carries the runtime template', /\{\{model\}\}/.test(persona?.config?.suffix ?? '') && /\{\{cwd\}\}/.test(persona?.config?.suffix ?? ''));
+const personaTemplate = [persona?.config?.prefix, persona?.config?.suffix].filter((t) => typeof t === 'string').join('\n');
+const personaVars = [...personaTemplate.matchAll(/\{\{([a-z][a-z0-9_]*)\}\}/g)].map((m) => m[1]);
+const unregistered = [...new Set(personaVars)].filter((n) => !PROMPT_VARIABLES.has(n));
+check('persona.config.suffix carries the runtime template', /\{\{model\}\}/.test(persona?.config?.suffix ?? ''));
+check(`persona template references only registered prompt variables (${[...PROMPT_VARIABLES].join(', ')})`, unregistered.length === 0, `unregistered: ${unregistered.join(', ')}`);
+check('persona template does not reference the retired `cwd` variable', !personaVars.includes('cwd'));
 check('persona mentions ZERONE / SDD', /ZERONE|SDD|Specification/i.test(persona?.config?.prefix ?? ''));
 check('persona has user-confirmation ([用户确认])', /用户确认/.test(persona?.config?.prefix ?? ''));
 check('persona has evolution three-tier (可自主/需用户确认/禁止)', /可自主/.test(persona?.config?.prefix ?? '') && /需用户确认/.test(persona?.config?.prefix ?? '') && /禁止/.test(persona?.config?.prefix ?? ''));
